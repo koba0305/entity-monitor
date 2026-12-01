@@ -1,0 +1,16 @@
+{
+  "name": "avatar-local-life",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build && node scripts/precache.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "tsc src/animation.ts src/behavior.ts src/wander.ts src/windows.ts src/microphone.ts src/effects.ts --outDir .test-build --target ES2022 --module ES2022 --moduleResolution bundler && node --experimental-specifier-resolution=node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vite": "^6.4.1"
+  }
+}
