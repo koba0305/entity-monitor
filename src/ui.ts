@@ -1,6 +1,6 @@
-import {clips} from './animation';
-import {presets} from './settings';
-import {backgroundWindows} from './effects';
+import {clips} from './animation.js';
+import {presets} from './settings.js';
+import {backgroundWindows} from './effects.js';
 const panel=(cls:string,title:string,body:string)=>`<section class="window ${cls} aux" data-drag><div class="titlebar"><span>□ ${title}</span><span>− ×</span></div><div class="content">${body}</div></section>`;
 export function mount(){document.querySelector('#app')!.innerHTML=`
 <header><div class="brand">avatar<span class="muted">.</span><small>LOCAL LIFE / OBSERVATORY</small></div><span class="live">ENTITY PRESENT</span><nav><button id="focus">観察</button><button id="settings-btn">CONFIG</button><button id="debug-btn">DEV</button></nav></header>

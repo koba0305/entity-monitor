@@ -1,4 +1,4 @@
-import type {Clip,Pose} from './animation';
+import type {Clip,Pose} from './animation.js';
 // Each surface has a permanent band. Ordinary focus can never cover config or speech.
 export const layers={background:10,monitor:200,settings:4000,debug:4500,voice:5000};
 export class WindowManager {

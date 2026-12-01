@@ -7,8 +7,8 @@ iPadの横画面で眺める、コンピューターの中の小さな電子生�
 Node.js 18以上。
 
 ```sh
-git clone https://github.com/koba0305/avatar..git
-cd avatar.
+git clone https://github.com/koba0305/entity-monitor.git
+cd entity-monitor
 npm install
 npm run build
 npm run preview -- --port 4173
@@ -18,7 +18,7 @@ Macで http://localhost:4173/ を開きます。開発中は `npm run dev`。配
 
 ## iPad / PWA
 
-1. `dist/` をHTTPSの静的ホスティングに配置します（バックエンドは不要）。今回、外部ホスティングは設定していません。
+1. `dist/` をHTTPSの静的ホスティングに配置します（バックエンドは不要）。公開先は https://koba0305.github.io/entity-monitor/ です。
 2. iPadのSafariでそのURLを開き、画面下の `OFFLINE READY` を確認します。
 3. 共有 → ホーム画面に追加 → 追加したアイコンから起動。
 
@@ -113,3 +113,7 @@ npm test
 ブラウザーで1024×768 / 1366×1024の横画面、768×1024の縦画面、設定とドット線切替、コード4窓の固定位置／最前面、涙、ウインク、睡眠とタップ起床、思考窓を確認。実際のiPad Safari・ホーム画面追加・マイクの実入力・Wake Lock・24時間連続実行・電池消費は未検証です。
 
 PWAのキャッシュ対象収録と登録は確認しています。以前のアプリ内ブラウザーでオフライン再読み込みが白画面になったため、今回ナビゲーションの更新／フォールバックも修正しました。通常Safariでのオフライン再起動は未確認です。
+
+## GitHub Pagesの配信
+
+`main`へのpushでGitHub Actionsが`npm ci`・ビルド・テストを実行し、`dist/`だけをPagesへ配信します。リポジトリのSettings → Pages → SourceはGitHub Actionsに設定します。ビルド前のルートHTMLはTypeScriptを直接参照するため、そのままPagesに配信しないでください。Viteのbaseは相対パス`./`なので`/entity-monitor/`配下でもアセットを読み込めます。

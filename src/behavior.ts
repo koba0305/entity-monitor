@@ -1,4 +1,4 @@
-import {clips,type Clip,type Kind} from './animation';
+import {clips,type Clip,type Kind} from './animation.js';
 export type State={mood:number;energy:number;curiosity:number;irritation:number;sleepiness:number};
 export class Behavior {
  state:State={mood:.68,energy:.75,curiosity:.6,irritation:.08,sleepiness:.12}; clock=0;next=3;recent:string[]=[];queue:string[]=[];quietUntil=0;

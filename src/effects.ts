@@ -1,4 +1,4 @@
-import type {Clip,Pose} from './animation';
+import type {Clip,Pose} from './animation.js';
 export type Rect={x:number;y:number;width:number;height:number};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export function overlaps(a:Rect,b:Rect){return a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;}

@@ -62,3 +62,11 @@ test('sleep is sustained and taps wake the entity promptly',()=>{
  const b=new Behavior(()=>0);assert.equal(b.touch(1,false,true).id,'wake-startle');
  a.play(b.touch(1,false,true));a.update(.2);assert.ok(a.pose.eye>1);
 });
+
+test('production HTML loads compiled assets relative to the Pages subdirectory',async()=>{
+ const html=await readFile('dist/index.html','utf8');
+ assert.ok(!html.includes('/src/main.ts'));
+ const assets=[...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(m=>m[1]);
+ assert.ok(assets.length>=2);
+ for(const asset of assets){assert.ok(asset.startsWith('./assets/'));assert.ok(new URL(asset,'https://koba0305.github.io/entity-monitor/').pathname.startsWith('/entity-monitor/assets/'));await access('dist/'+asset);}
+});
