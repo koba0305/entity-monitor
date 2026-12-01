@@ -4,7 +4,6 @@
 .speech.code-stream pre{font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all}
 .speech.bare-stream{background:transparent;border:0;box-shadow:none;text-shadow:0 0 8px var(--ink)}
 .speech.bare-stream .titlebar{display:none}.speech.bare-stream pre{height:100%;padding:4px}
-#birth-field{position:fixed;inset:0;pointer-events:none;z-index:190;width:100%;height:100%}
 .booting .window.ready:not(.monitor){animation:materialize 1.2s ease-out both}
 @keyframes materialize{from{opacity:0;filter:brightness(1.8);clip-path:inset(49.8% 0)}to{opacity:1;filter:brightness(1);clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){.booting .window.ready:not(.monitor){animation:none}}
