@@ -2,23 +2,35 @@ import type {Clip,Pose} from './animation.js';
 export type Rect={x:number;y:number;width:number;height:number};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export function overlaps(a:Rect,b:Rect){return a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;}
-// Three anchored layouts: left mouth, right mouth, four narrow code streams.
+// Two mouth-side layouts, plus scattered framed or frameless code streams.
 // Placement is sampled once per utterance, not changed by window focus or animation frames.
-export function speechLayout(mouth:Rect,vw:number,vh:number,variant:number):Rect[]{
- const count=variant===2?4:1,out:Rect[]=[];
+export function speechLayout(mouth:Rect,vw:number,vh:number,variant:number,seed=.5):Rect[]{
+ const count=variant>=2?4:1,out:Rect[]=[];
+ const safe={x:mouth.x-6,y:mouth.y-6,width:mouth.width+12,height:mouth.height+12};
  for(let i=0;i<count;i++){
-  const right=count===1?variant===1:i%2===1;
-  let width=count===1?Math.min(224,vw*.34):Math.min(155,vw*.23),height=count===1?112:Math.min(210,vh*.31);
-  let x=right?mouth.x+mouth.width+16:mouth.x-width-16;
-  let y=mouth.y-22+(i>=2?height*.6:0);
-  x=clamp(x,8,vw-width-8);y=clamp(y,64,vh-height-12);
-  const protectedMouth={x:mouth.x-10,y:mouth.y-8,width:mouth.width+20,height:mouth.height+16};
-  if(overlaps({x,y,width,height},protectedMouth)){
-   const below=vh-(protectedMouth.y+protectedMouth.height)-12,above=protectedMouth.y-72;
-   if(below>=80){height=Math.min(height,below);y=protectedMouth.y+protectedMouth.height;}
-   else {height=Math.min(height,Math.max(40,above));y=Math.max(64,protectedMouth.y-height);}
+  const width=Math.min(count===1?320:260,vw-16),height=Math.min(count===1?192:220,vh-80);
+  const candidates:Rect[]=[];
+  if(count===1)candidates.push({x:variant===1?mouth.x+mouth.width+12:mouth.x-width-12,y:mouth.y-65,width,height});
+  // Staggered, reproducible positions sampled only once per utterance.
+  for(let j=0;j<80;j++){
+   const fx=((j*.61803398875+seed+i*.237)%1),fy=((j*.381966+seed*.7+i*.193)%1);
+   candidates.push({x:8+fx*Math.max(0,vw-width-16),y:64+fy*Math.max(0,vh-height-76),width,height});
   }
-  out.push({x,y,width,height});
+  let best:Rect|undefined,score=-Infinity;
+  for(const candidate of candidates){
+   const r={...candidate,x:clamp(candidate.x,8,vw-width-8),y:clamp(candidate.y,64,vh-height-12)};
+   if(overlaps(r,safe))continue;
+   if(count===1&&candidate===candidates[0]){best=r;break;}
+   const separation=out.length?Math.min(...out.map(o=>Math.hypot((o.x-r.x)*1.5,o.y-r.y))):0;
+   const value=count===1?-Math.hypot(r.x+width/2-mouth.x-mouth.width/2,r.y+height/2-mouth.y):separation;
+   if(value>score){score=value;best=r;}
+  }
+  if(!best){
+   const above=Math.max(24,safe.y-72),below=Math.max(24,vh-safe.y-safe.height-12);
+   const h=Math.min(height,Math.max(above,below));
+   best={x:8+(vw-width-16)*((seed+i*.27)%1),y:above>=below?Math.max(8,safe.y-h):safe.y+safe.height,width,height:h};
+  }
+  out.push(best);
  }
  return out;
 }
@@ -30,21 +42,28 @@ const sourceLines=[
 ];
 export class Speech {
  private nodes:HTMLElement[]=[];private bodies:HTMLElement[]=[];private lines:string[][]=[[],[],[],[]];private next=0;private until=0;private serial=-1;private variant=0;
- private clip:Clip|null=null;private chars='';
+ private seed=.5;private clip:Clip|null=null;private chars='';
  constructor(private mouth:()=>Rect){for(let i=0;i<4;i++){
  const el=document.createElement('section');el.className='window speech';el.hidden=true;el.innerHTML=`<div class="titlebar"><span>[VOICE OUTPUT]</span><span>${i+1}</span></div><pre></pre>`;document.body.append(el);this.nodes.push(el);this.bodies.push(el.querySelector('pre')!);
  }window.addEventListener('resize',()=>{if(this.active)this.place();});}
  get active(){return this.nodes.some(n=>!n.hidden);}
  start(c:Clip,serial:number,clock:number){this.stop();if(!c.voice)return;
- this.clip=c;this.serial=serial;this.variant=c.id==='code-rant'?2:Math.random()<.5?0:1;this.until=clock+c.duration+1.6;this.next=clock;this.chars='> ';this.lines=[[],[],[],[]];
- this.nodes.forEach((n,i)=>{n.hidden=this.variant===2?false:i>0;n.classList.toggle('code-stream',this.variant===2);n.classList.toggle('complaining',c.kind==='angry');this.bodies[i].textContent=this.variant===2?'// opening channel…':'> ▋';});this.place();}
- private place(){speechLayout(this.mouth(),innerWidth,innerHeight,this.variant).forEach((r,i)=>Object.assign(this.nodes[i].style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'}));}
+ this.clip=c;this.serial=serial;this.seed=Math.random();this.variant=c.id==='code-rant'?(Math.random()<.35?3:2):Math.random()<.5?0:1;this.until=clock+c.duration+1.6;this.next=clock;this.chars='> ';this.lines=[[],[],[],[]];
+ this.nodes.forEach((n,i)=>{n.hidden=this.variant>=2?false:i>0;n.classList.toggle('code-stream',this.variant>=2);n.classList.toggle('bare-stream',this.variant===3);n.classList.toggle('complaining',c.kind==='angry');this.bodies[i].textContent=this.variant>=2?'// opening channel…':'> ▋';});this.place();}
+ private place(){speechLayout(this.mouth(),innerWidth,innerHeight,this.variant,this.seed).forEach((r,i)=>Object.assign(this.nodes[i].style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'}));}
  stop(){this.nodes.forEach(n=>n.hidden=true);this.clip=null;}
  update(clock:number,serial:number,pose:Pose,power:boolean){if(!this.clip)return;if(clock>this.until){this.stop();return;}
  if(serial!==this.serial||pose.mouth<.25||clock<this.next)return;
- this.next=clock+(power?.07:this.variant===2?.025:.035);
- if(this.variant===2){this.bodies.forEach((body,i)=>{for(let j=0;j<2;j++)this.lines[i].unshift(sourceLines[Math.floor(Math.random()*sourceLines.length)]);this.lines[i]=this.lines[i].slice(0,22);body.textContent=this.lines[i].join('\n');});}
- else{for(let i=0;i<(this.clip.kind==='angry'?6:4);i++){this.chars+='##0!:.+*'[Math.floor(Math.random()*8)];if(this.chars.length%23===0)this.chars+='\n> ';else if(this.chars.length%6===0)this.chars+=' ';}this.chars=this.chars.slice(-250);this.bodies[0].textContent=this.chars+' ▋';}
+ this.next=clock+(power?.07:this.variant>=2?.025:.035);
+ if(this.variant>=2){this.bodies.forEach((body,i)=>{for(let j=0;j<2;j++)this.lines[i].push(sourceLines[Math.floor(Math.random()*sourceLines.length)]);this.lines[i]=this.lines[i].slice(-22);body.textContent=this.lines[i].join('\n');this.fit(body);});}
+ else{for(let i=0;i<(this.clip.kind==='angry'?6:4);i++){this.chars+='##0!:.+*'[Math.floor(Math.random()*8)];if(this.chars.length%23===0)this.chars+='\n> ';else if(this.chars.length%6===0)this.chars+=' ';}this.chars=this.chars.slice(-250);this.bodies[0].textContent=this.chars+' ▋';this.fit(this.bodies[0]);}
+ }
+ private fit(body:HTMLElement){
+  // Keep newest complete rows visible, including wrapped code on small screens.
+  while(body.scrollHeight>body.clientHeight&&body.textContent!.length>1){
+   const text=body.textContent!,end=text.indexOf('\n');
+   body.textContent=end>=0?text.slice(end+1):text.slice(1);
+  }
  }
 }
 export function backgroundWindows(){return [

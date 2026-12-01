@@ -7,6 +7,7 @@ import {Wander,monitorPosition} from './wander.js';
 import {Speech,Atmosphere,type Rect} from './effects.js';
 import {Microphone} from './microphone.js';
 import {mount} from './ui.js';
+import {BirthField,birthEase} from './birth.js';
 mount();
 const $=<T extends HTMLElement=HTMLElement>(q:string)=>document.querySelector<T>(q)!;
 const settings=new SettingsStore(),animator=new Animator(),behavior=new Behavior(),windows=new WindowManager(),wander=new Wander(),atmosphere=new Atmosphere();
@@ -63,18 +64,40 @@ face.onpointerup=e=>{if(!pointerActive)return;pointerActive=false;if(Math.hypot(
 $('#desktop').addEventListener('pointerup',e=>{if(e.target===$('#desktop')&&Math.random()<.6)travelTo(e.clientX,e.clientY);});
 document.addEventListener('pointermove',e=>{const r=face.getBoundingClientRect();gazeX=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width/2)));gazeY=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height/2)/(r.height/2)));pointerAt=clock;},{passive:true});
 const resize=new ResizeObserver(()=>{const r=face.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);fw=Math.round(r.width*dpr);fh=Math.round(r.height*dpr);face.width=fw;face.height=fh;});resize.observe(face);
-let bootTime=0,bootDone=false,awakening=false;
+const birth=new BirthField();
+let bootTime=0,bootDone=false;
 const bootLines=['INITIALIZING CORE...','ALLOCATING MEMORY BLOCKS...  OK','LOADING AVATAR PROFILE...','RESTORING EMOTION MATRIX...','ESTABLISHING SIGNAL...','MEMORY CHECK  [████████████]  100%','CONSCIOUSNESS: UNKNOWN','ENTITY DETECTED','AWAKENING...'];
-function finishBoot(){if(bootDone)return;bootDone=true;$('.boot').hidden=true;$('#desktop').classList.remove('booting');if(!awakening){animator.pose.eye=0;play(clip('open'));}behavior.queue=['blink','left','right'];behavior.next=behavior.clock+(awakening?1.5:4);log('avatar online / hello, world');}
+function finishBoot(){if(bootDone)return;bootDone=true;birth.dispose();$('.boot').hidden=true;$('#desktop').classList.remove('booting');animator.pose.eye=1;behavior.queue=['blink','left','right'];behavior.next=behavior.clock+.25;log('avatar online / hello, world');}
 $('#skip').onclick=finishBoot;
 function draw(){ctx.clearRect(0,0,fw,fh);if(!fw||!fh)return;const s=settings.value,step=Math.max(1,Math.floor(Math.min(fw,fh)/17*s.size/100)),ox=Math.round((fw-step*17)/2),oy=Math.round((fh-step*17)/2),drift=s.drift?Math.round(Math.sin(clock/90)*step*.2):0;
  const pose={...animator.pose};if(!animator.current){if(configOpen()){pose.eye=.5;pose.gazeX=0;pose.gazeY=0;}else if(clock-pointerAt<1.5){pose.gazeX=gazeX;pose.gazeY=gazeY;}}
- if(!bootDone&&!awakening)pose.eye=0;
- const gap=s.grid?Math.floor(step*s.gap/100):0,scan=bootDone?17:Math.max(0,(bootTime-5.1)*17);
+ if(!bootDone)pose.eye=1;
+ const gap=s.grid?Math.floor(step*s.gap/100):0;
  const rect=(x:number,y:number)=>ctx.fillRect(ox+x*step+drift,oy+y*step,Math.max(1,step-gap),Math.max(1,step-gap));
+ if(!bootDone){
+  // Continuous geometry at native canvas resolution, then settle onto the pixel grid.
+  // A single line grows, expands into the mouth and eyes, then the eyelids lift.
+  const line=birthEase((bootTime-2.55)/.45),form=birthEase((bootTime-3.15)/.65),eye=birthEase((bootTime-4.05)/.28);
+  ctx.fillStyle=settings.color();ctx.shadowColor=settings.color();ctx.shadowBlur=s.power?0:step*.45;
+  ctx.globalAlpha=(1-form)*.8;
+  ctx.fillRect(ox+step*(8.5-5.5*line),oy+step*9,step*11*line,Math.max(1,step*.065));
+  ctx.globalAlpha=form;
+  for(const [x,y] of pixels(pose,0)){
+   const isEye=y<=7;
+   const height=Math.max(1,step-gap),targetY=oy+y*step;
+   // Eyelids reveal upward quickly while preserving sharp rectangular edges.
+   const eyeBottom=oy+8*step,eyeTop=eyeBottom-step*(.12+3.88*eye);
+   let top=isEye?Math.max(targetY,eyeTop):targetY;
+   let bottom=isEye?Math.min(targetY+height,eyeBottom):targetY+height;
+   if(bottom<=top)continue;
+   const center=oy+9*step;
+   ctx.fillRect(ox+x*step+drift,center+(top-center)*form,Math.max(1,step-gap),Math.max(1,(bottom-top)*form));
+  }
+  ctx.globalAlpha=1;ctx.shadowBlur=0;return;
+ }
  // Draw dim effects first so tears never overwrite the bright mouth or eyes.
  ctx.fillStyle=settings.color();ctx.shadowBlur=0;ctx.globalAlpha=.38;for(const [x,y] of accentPixels(pose,animator.elapsed))rect(x,y);ctx.globalAlpha=1;
- ctx.shadowColor=settings.color();ctx.shadowBlur=s.power?0:step*s.glow/100*.6;for(const [x,y] of pixels(pose,clock)){if(y<=scan)rect(x,y);}for(const [x,y] of starPixels(pose,animator.elapsed))rect(x,y);ctx.shadowBlur=0;
+ ctx.shadowColor=settings.color();ctx.shadowBlur=s.power?0:step*s.glow/100*.6;for(const [x,y] of pixels(pose,clock)){rect(x,y);}for(const [x,y] of starPixels(pose,animator.elapsed))rect(x,y);ctx.shadowBlur=0;
 }
 function moveMonitor(){if(speech.active)return;const offset=reactionOffset(animator.pose,animator.current,animator.elapsed,reducedMotion.matches||configOpen());const p=monitorPosition(wander.position,monitor.offsetWidth,monitor.offsetHeight,innerWidth,innerHeight,offset);monitor.style.left=p.x+'px';monitor.style.top=p.y+'px';}
 moveMonitor();
@@ -87,8 +110,9 @@ function telemetry(){const s=behavior.state;for(const k of Object.keys(stateName
 }
 let raf=0,last=0,lastPaint=0;
 function frame(now:number){if(document.hidden)return;const dt=last?Math.min((now-last)/1000,.1):0;last=now;clock+=dt;
- if(!bootDone){bootTime+=dt;$('#boot-log').textContent=bootLines.slice(0,Math.floor(bootTime*1.6)).join('\n')+'\n▋';$('#boot-progress').style.width=Math.min(100,bootTime/5*100)+'%';
- if(bootTime>4.5){$('.boot').classList.add('reveal');document.querySelectorAll('#desktop .window:not(.monitor)').forEach((w,i)=>{if(bootTime>4.5+i*.08)w.classList.add('ready');});}if(bootTime>5.1)$('.monitor').classList.add('ready');if(bootTime>6.3&&!awakening){awakening=true;animator.pose.eye=0;animator.play(clip('open'));}if(bootTime>9)finishBoot();
+ if(!bootDone){bootTime+=dt;$('#boot-log').textContent=bootLines.slice(0,Math.floor(bootTime*4.3)).join('\n')+'\n▋';$('#boot-progress').style.width=Math.min(100,bootTime/2*100)+'%';
+ if(bootTime>1.8){$('.boot').classList.add('reveal');document.querySelectorAll('#desktop .window:not(.monitor)').forEach((w,i)=>{if(bootTime>2+i*.085)w.classList.add('ready');});}
+ if(bootTime>2.4)monitor.classList.add('ready');if(bootTime>5.8)finishBoot();
  }else{const next=behavior.update(dt,!!animator.current||configOpen()||speech.active);if(next)play(next);}
  if(clock>=inspectAt&&!animator.current){inspectAt=Infinity;play(clip('inspect-color'));}
  animator.update(dt);
@@ -97,7 +121,7 @@ function frame(now:number){if(document.hidden)return;const dt=last?Math.min((now
  if(!animator.current&&bootDone)$('#activity').textContent=configOpen()?'WATCHING YOU':'QUIETLY EXISTING';
  if(clock>=telemetryAt)telemetry();speech.update(clock,animator.serial,animator.pose,settings.value.power);
  $('.notice').hidden=clock>noticeUntil;
- const fps=settings.value.power?15:30;if(now-lastPaint>=1000/fps){moveMonitor();draw();atmosphere.update(clock,animator.current,settings.value.power,configOpen());$('#mic-meter').style.width=Math.min(100,mic.level*400)+'%';lastPaint=now;}raf=requestAnimationFrame(frame);
+ const fps=!bootDone&&!settings.value.power?60:settings.value.power?15:30;if(now-lastPaint>=1000/fps){moveMonitor();draw();if(!bootDone)birth.draw(bootTime,settings.color(),reducedMotion.matches);atmosphere.update(clock,animator.current,settings.value.power,configOpen());$('#mic-meter').style.width=Math.min(100,mic.level*400)+'%';lastPaint=now;}raf=requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);last=0;if(document.hidden){mic.stop('OFF / バックグラウンド');}else raf=requestAnimationFrame(frame);void syncWake();});raf=requestAnimationFrame(frame);
 window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);void wake?.release();mic.stop();});window.addEventListener('pageshow',e=>{if(e.persisted){last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);void syncWake();}});

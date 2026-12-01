@@ -41,3 +41,14 @@ test('microphone OFF during pending permission releases a late stream',async()=>
  try{const mic=new Microphone(()=>{});const pending=mic.start();await Promise.resolve();mic.stop();resolve({getTracks:()=>[{stop(){stops++;}}]});await pending;assert.equal(mic.active,false);assert.equal(mic.pending,false);assert.equal(stops,1);assert.ok(closed>=1);}
  finally{for(const [k,v]of Object.entries(prior))if(v===undefined)delete globalThis[k];else Object.defineProperty(globalThis,k,v);}
 });
+test('rant streams spread across the display and remain anchored per utterance',()=>{
+ const mouth={x:462,y:390,width:180,height:120};
+ for(const variant of [2,3])for(const seed of [.05,.3,.65,.95]){
+  const rects=speechLayout(mouth,1194,834,variant,seed);
+  assert.equal(rects.length,4);
+  assert.ok(Math.max(...rects.map(r=>r.x))-Math.min(...rects.map(r=>r.x))>450);
+  assert.ok(Math.max(...rects.map(r=>r.y))-Math.min(...rects.map(r=>r.y))>250);
+  for(const r of rects)assert.ok(!overlaps(r,mouth));
+  assert.deepEqual(rects,speechLayout(mouth,1194,834,variant,seed));
+ }
+});
