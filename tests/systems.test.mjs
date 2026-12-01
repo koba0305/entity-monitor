@@ -35,9 +35,9 @@ test('all additional effect pixels stay inside the 17×17 grid',()=>{
  for(const c of clips){const a=new Animator();a.play(c);for(let t=0;t<c.duration;t+=.04){const p=a.update(.04);for(const [x,y] of [...accentPixels(p,t),...starPixels(p,t)])assert.ok(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<17&&y>=0&&y<17,c.id);}}
 });
 test('microphone OFF during pending permission releases a late stream',async()=>{
- let resolve,stops=0,closed=0;const prior={window:globalThis.window,navigator:globalThis.navigator,document:globalThis.document,isSecureContext:globalThis.isSecureContext};
+ let resolve,stops=0,closed=0;const prior=Object.fromEntries(['window','navigator','document','isSecureContext'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
  globalThis.isSecureContext=true;globalThis.document={hidden:false};globalThis.window={AudioContext:class {resume(){return Promise.resolve();}close(){closed++;return Promise.resolve();}}};
- globalThis.navigator={mediaDevices:{getUserMedia:()=>new Promise(r=>resolve=r)}};
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{mediaDevices:{getUserMedia:()=>new Promise(r=>resolve=r)}}});
  try{const mic=new Microphone(()=>{});const pending=mic.start();await Promise.resolve();mic.stop();resolve({getTracks:()=>[{stop(){stops++;}}]});await pending;assert.equal(mic.active,false);assert.equal(mic.pending,false);assert.equal(stops,1);assert.ok(closed>=1);}
- finally{for(const [k,v]of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
+ finally{for(const [k,v]of Object.entries(prior))if(v===undefined)delete globalThis[k];else Object.defineProperty(globalThis,k,v);}
 });
