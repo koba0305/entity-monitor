@@ -7,6 +7,7 @@ import {Wander,monitorPosition} from './wander.js';
 import {Speech,Atmosphere,type Rect} from './effects.js';
 import {Microphone} from './microphone.js';
 import {mount} from './ui.js';
+import {bindReboot} from './reboot.js';
 import {birthEase} from './birth.js';
 mount();
 const $=<T extends HTMLElement=HTMLElement>(q:string)=>document.querySelector<T>(q)!;
@@ -54,6 +55,7 @@ $('#settings-btn').onclick=()=>{$('.settings').hidden=!$('.settings').hidden;if(
 $('#debug-btn').onclick=()=>{$('.debug').hidden=!$('.debug').hidden;};
 document.querySelectorAll<HTMLElement>('[data-close]').forEach(b=>b.onclick=()=>{$(b.dataset.close!).hidden=true;});
 document.querySelectorAll<HTMLElement>('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll<HTMLElement>('[data-page]').forEach(p=>p.hidden=p.dataset.page!==b.dataset.tab);document.querySelectorAll<HTMLElement>('[data-tab]').forEach(t=>t.classList.toggle('active',t===b));});
+bindReboot($<HTMLButtonElement>('#reboot-system'),$('#reboot-status'),()=>{mic.stop();void wake?.release();});
 $('#reset-windows').onclick=()=>{windows.reset();wander.reset();};
 let focus=false;$('#focus').onclick=()=>{focus=!focus;document.body.classList.toggle('focus-mode',focus);$('#focus').classList.toggle('active',focus);};
 document.querySelectorAll<HTMLElement>('[data-clip]').forEach(b=>b.onclick=()=>{finishBoot();behavior.queue=[];play(clip(b.dataset.clip!));});
@@ -124,5 +126,5 @@ function frame(now:number){if(document.hidden)return;const dt=last?Math.min((now
 }
 document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);last=0;if(document.hidden){mic.stop('OFF / バックグラウンド');}else raf=requestAnimationFrame(frame);void syncWake();});raf=requestAnimationFrame(frame);
 window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);void wake?.release();mic.stop();});window.addEventListener('pageshow',e=>{if(e.persisted){last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);void syncWake();}});
-if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').then(async reg=>{await navigator.serviceWorker.ready;$('#offline').textContent='OFFLINE READY';reg.addEventListener('updatefound',()=>log('cache update detected'));}).catch(()=>{$('#offline').textContent='CACHE UNAVAILABLE';});});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async reg=>{await navigator.serviceWorker.ready;$('#offline').textContent='OFFLINE READY';reg.addEventListener('updatefound',()=>log('cache update detected'));}).catch(()=>{$('#offline').textContent='CACHE UNAVAILABLE';});});
 if(new URLSearchParams(location.search).has('debug'))$('.debug').hidden=false;

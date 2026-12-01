@@ -7,3 +7,5 @@
 .booting .window.ready:not(.monitor){animation:materialize 1.2s ease-out both}
 @keyframes materialize{from{opacity:0;filter:brightness(1.8);clip-path:inset(49.8% 0)}to{opacity:1;filter:brightness(1);clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){.booting .window.ready:not(.monitor){animation:none}}
+
+.reboot-controls{padding:10px 12px;border-top:1px solid #ffffff15}.reboot-controls button{width:100%}.reboot-controls p{font-size:10px;line-height:1.6;margin:8px 0 0;opacity:.65}.reboot-controls button:disabled{opacity:.5;cursor:wait}

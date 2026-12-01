@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build && node scripts/precache.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "tsc src/animation.ts src/behavior.ts src/wander.ts src/windows.ts src/microphone.ts src/effects.ts --outDir .test-build --target ES2022 --module ES2022 --moduleResolution bundler && node --test tests/*.test.mjs"
+    "test": "tsc src/animation.ts src/behavior.ts src/wander.ts src/windows.ts src/microphone.ts src/effects.ts src/reboot.ts --outDir .test-build --target ES2022 --module ES2022 --moduleResolution bundler && node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "~5.9.3",
